@@ -1,0 +1,28 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "calorie-tracker-c896a",
+          "appId": "1:485440967154:android:36d513e94ebab5c00bdb6b",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "calorie-tracker-c896a",
+          "configurations": {
+            "android": "1:485440967154:android:36d513e94ebab5c00bdb6b",
+            "ios": "1:485440967154:ios:15fa55aa56bfe7520bdb6b",
+            "macos": "1:485440967154:ios:15fa55aa56bfe7520bdb6b",
+            "web": "1:485440967154:web:2e92ded6a17007b00bdb6b",
+            "windows": "1:485440967154:web:3c94dcb1e72181160bdb6b"
+          }
+        }
+      }
+    }
+  }
+}
