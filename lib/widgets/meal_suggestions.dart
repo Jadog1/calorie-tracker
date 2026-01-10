@@ -7,11 +7,13 @@ import '../providers/auth_provider.dart';
 /// Widget for displaying meal suggestions (frequent and recent meals)
 class MealSuggestionsWidget extends StatefulWidget {
   final Function(MealEntry) onMealSelected;
+  final Function(MealEntry)? onAddToBatch;
   final MealType? mealType;
 
   const MealSuggestionsWidget({
     super.key,
     required this.onMealSelected,
+    this.onAddToBatch,
     this.mealType,
   });
 
@@ -192,34 +194,70 @@ class _MealSuggestionsWidgetState extends State<MealSuggestionsWidget> {
   Widget _buildMealSuggestionTile(MealEntry meal) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(
-            _getMealTypeIcon(meal.mealType),
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        title: Text(
-          meal.name,
-          style: const TextStyle(fontWeight: FontWeight.w500),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text('${meal.calories.toStringAsFixed(0)} kcal'),
-            if (meal.protein != null || meal.carbs != null || meal.fat != null)
-              Text(
-                'P: ${meal.protein?.toStringAsFixed(1) ?? '-'}g • '
-                'C: ${meal.carbs?.toStringAsFixed(1) ?? '-'}g • '
-                'F: ${meal.fat?.toStringAsFixed(1) ?? '-'}g',
-                style: Theme.of(context).textTheme.bodySmall,
+      child: Column(
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(
+                _getMealTypeIcon(meal.mealType),
+                color: Theme.of(context).colorScheme.primary,
               ),
-          ],
-        ),
-        trailing: const Icon(Icons.add_circle_outline),
-        onTap: () => widget.onMealSelected(meal),
+            ),
+            title: Text(
+              meal.name,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 4),
+                Text('${meal.calories.toStringAsFixed(0)} kcal'),
+                if (meal.protein != null ||
+                    meal.carbs != null ||
+                    meal.fat != null)
+                  Text(
+                    'P: ${meal.protein?.toStringAsFixed(1) ?? '-'}g • '
+                    'C: ${meal.carbs?.toStringAsFixed(1) ?? '-'}g • '
+                    'F: ${meal.fat?.toStringAsFixed(1) ?? '-'}g',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            trailing: PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'customize') {
+                  widget.onMealSelected(meal);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'customize',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit, size: 20),
+                      SizedBox(width: 8),
+                      Text('Customize'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: widget.onAddToBatch != null
+                    ? () => widget.onAddToBatch!(meal)
+                    : null,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add to Batch'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

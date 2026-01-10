@@ -130,9 +130,40 @@ class _AddMealScreenState extends State<AddMealScreen>
       _proteinController.text = meal.protein?.toString() ?? '';
       _carbsController.text = meal.carbs?.toString() ?? '';
       _fatController.text = meal.fat?.toString() ?? '';
-      _selectedMealType = meal.mealType;
+      // Keep selected meal type as is, per user workflow
+      // _selectedMealType = meal.mealType;
       _tabController.index = 1; // Switch to manual entry tab
     });
+  }
+
+  void _addSuggestionToBatch(MealEntry suggestion) {
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.user == null) return;
+
+    final meal = MealEntry(
+      id: '${DateTime.now().millisecondsSinceEpoch}_${_batchMeals.length}',
+      userId: authProvider.user!.uid,
+      name: suggestion.name,
+      calories: suggestion.calories,
+      protein: suggestion.protein,
+      carbs: suggestion.carbs,
+      fat: suggestion.fat,
+      mealType: _selectedMealType,
+      date: _selectedDate,
+      foodId: suggestion.foodId,
+      servingId: suggestion.servingId,
+      servingAmount: suggestion.servingAmount,
+      isManualEntry: suggestion.isManualEntry,
+      createdAt: DateTime.now(),
+    );
+
+    setState(() {
+      _batchMeals.add(meal);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${suggestion.name} added to batch')),
+    );
   }
 
   void _showServingSelector(FoodSearchResult food) {
@@ -871,6 +902,7 @@ class _AddMealScreenState extends State<AddMealScreen>
                         _buildSavedMealsTab(),
                         MealSuggestionsWidget(
                           onMealSelected: _onSuggestionSelected,
+                          onAddToBatch: _addSuggestionToBatch,
                           mealType: _selectedMealType,
                         ),
                       ],
@@ -1385,96 +1417,89 @@ class _AddMealScreenState extends State<AddMealScreen>
   Widget _buildSavedMealCard(SavedMeal meal) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: meal.isAiGenerated
-              ? Theme.of(context).colorScheme.primaryContainer
-              : null,
-          child: meal.isAiGenerated
-              ? Icon(
-                  Icons.auto_awesome,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : Text(
-                  // Show calorie count or generic icon
-                  (meal.estimatedCalories / 100).round().toString(),
-                  style: const TextStyle(fontSize: 10),
-                ),
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                meal.name,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: meal.isAiGenerated
+                  ? Theme.of(context).colorScheme.primaryContainer
+                  : null,
+              child: meal.isAiGenerated
+                  ? Icon(
+                      Icons.auto_awesome,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    )
+                  : Text(
+                      // Show calorie count or generic icon
+                      (meal.estimatedCalories / 100).round().toString(),
+                      style: const TextStyle(fontSize: 10),
+                    ),
             ),
-            if (meal.isAiGenerated)
-              Container(
-                margin: const EdgeInsets.only(left: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  'AI',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onTertiaryContainer,
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    meal.name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
-              ),
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (meal.description.isNotEmpty)
-              Text(
-                meal.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            const SizedBox(height: 4),
-            Text(
-              '${meal.ingredients.length} item(s) • ${meal.estimatedCalories} kcal',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+                if (meal.isAiGenerated)
+                  Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'AI',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            if (meal.lastUsed != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  'Used ${DateFormat.MMMd().format(meal.lastUsed!)}',
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (meal.description.isNotEmpty)
+                  Text(
+                    meal.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  '${meal.ingredients.length} item(s) • ${meal.estimatedCalories} kcal',
                   style: TextStyle(
-                    fontSize: 10,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
-              ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (meal.isAiGenerated)
-              IconButton(
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => _showAiContextDialog(meal),
-                tooltip: 'View Context',
-              ),
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              onPressed: () => _onSavedMealSelected(meal),
-              tooltip: 'Add to batch',
+                if (meal.lastUsed != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'Used ${DateFormat.MMMd().format(meal.lastUsed!)}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            PopupMenuButton<String>(
+            trailing: PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'delete') {
                   final confirm = await showDialog<bool>(
@@ -1507,9 +1532,22 @@ class _AddMealScreenState extends State<AddMealScreen>
                       _savedMeals.removeWhere((m) => m.id == meal.id);
                     });
                   }
+                } else if (value == 'view_context') {
+                  _showAiContextDialog(meal);
                 }
               },
               itemBuilder: (context) => [
+                if (meal.isAiGenerated)
+                  const PopupMenuItem(
+                    value: 'view_context',
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline, size: 20),
+                        SizedBox(width: 8),
+                        Text('View Context'),
+                      ],
+                    ),
+                  ),
                 const PopupMenuItem(
                   value: 'delete',
                   child: Row(
@@ -1522,9 +1560,20 @@ class _AddMealScreenState extends State<AddMealScreen>
                 ),
               ],
             ),
-          ],
-        ),
-        isThreeLine: true,
+            isThreeLine: true,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _onSavedMealSelected(meal),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add to Batch'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
