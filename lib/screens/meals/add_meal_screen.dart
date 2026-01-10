@@ -45,6 +45,7 @@ class _AddMealScreenState extends State<AddMealScreen>
 
   // Batch meal additions
   final List<MealEntry> _batchMeals = [];
+  bool _isBatchExpanded = false; // Collapsible state for batch summary
 
   bool _isSaving = false;
 
@@ -698,45 +699,83 @@ class _AddMealScreenState extends State<AddMealScreen>
           children: [
             // Date and meal type selector (always visible)
             Card(
-              margin: const EdgeInsets.all(16),
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              elevation: 0,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                child: Row(
                   children: [
                     // Date picker
-                    InkWell(
-                      onTap: () => _selectDate(context),
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Date',
-                          border: OutlineInputBorder(),
-                          suffixIcon: Icon(Icons.calendar_today),
+                    Expanded(
+                      flex: 4,
+                      child: InkWell(
+                        onTap: () => _selectDate(context),
+                        borderRadius: BorderRadius.circular(4),
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'Date',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            suffixIcon: Icon(Icons.calendar_today, size: 18),
+                          ),
+                          child: Text(
+                            DateFormat.MMMd().format(_selectedDate),
+                            style: const TextStyle(fontSize: 14),
+                          ),
                         ),
-                        child: Text(DateFormat.yMMMd().format(_selectedDate)),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(width: 12),
 
                     // Meal type selector
-                    DropdownButtonFormField<MealType>(
-                      value: _selectedMealType,
-                      decoration: const InputDecoration(
-                        labelText: 'Meal Type',
-                        border: OutlineInputBorder(),
+                    Expanded(
+                      flex: 5,
+                      child: DropdownButtonFormField<MealType>(
+                        value: _selectedMealType,
+                        decoration: const InputDecoration(
+                          labelText: 'Meal Type',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                        ),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                        ),
+                        items: MealType.values.map((type) {
+                          return DropdownMenuItem(
+                            value: type,
+                            child: Text(
+                              _getMealTypeName(type),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() {
+                              _selectedMealType = value;
+                            });
+                          }
+                        },
                       ),
-                      items: MealType.values.map((type) {
-                        return DropdownMenuItem(
-                          value: type,
-                          child: Text(_getMealTypeName(type)),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            _selectedMealType = value;
-                          });
-                        }
-                      },
                     ),
                   ],
                 ),
@@ -890,7 +929,7 @@ class _AddMealScreenState extends State<AddMealScreen>
               Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton(
+                    child: OutlinedButton(
                       onPressed: _addManualMealToBatch,
                       child: const Text('Add to Batch'),
                     ),
@@ -900,15 +939,19 @@ class _AddMealScreenState extends State<AddMealScreen>
                     child: ElevatedButton(
                       onPressed: _isSaving ? null : _saveMealManual,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(
                           context,
-                        ).colorScheme.secondary,
+                        ).colorScheme.onPrimary,
                       ),
                       child: _isSaving
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
                             )
                           : const Text('Save Now'),
                     ),
@@ -961,6 +1004,7 @@ class _AddMealScreenState extends State<AddMealScreen>
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.1),
@@ -972,92 +1016,117 @@ class _AddMealScreenState extends State<AddMealScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Batch items list
-          Container(
-            constraints: const BoxConstraints(maxHeight: 150),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: _batchMeals.length,
-              itemBuilder: (context, index) {
-                final meal = _batchMeals[index];
-                return ListTile(
-                  dense: true,
-                  leading: CircleAvatar(
-                    radius: 16,
-                    child: Text('${index + 1}'),
+          // Collapsible Header
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isBatchExpanded = !_isBatchExpanded;
+              });
+            },
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    _isBatchExpanded ? Icons.expand_more : Icons.expand_less,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  title: Text(meal.name, style: const TextStyle(fontSize: 14)),
-                  subtitle: Text(
-                    '${meal.calories.toStringAsFixed(0)} kcal',
-                    style: const TextStyle(fontSize: 12),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_batchMeals.length} items • ${totalCalories.toStringAsFixed(0)} kcal',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => _removeMealFromBatch(index),
-                  ),
-                );
-              },
+                  const Spacer(),
+                  if (!_isBatchExpanded)
+                    TextButton.icon(
+                      onPressed: _isSaving
+                          ? null
+                          : () => _saveAllMeals(saveAsTemplate: false),
+                      icon: const Icon(Icons.check, size: 18),
+                      label: const Text('Save All'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
 
-          const Divider(height: 1),
+          if (_isBatchExpanded) ...[
+            const Divider(height: 1),
 
-          // Total and action buttons
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total (${_batchMeals.length} items)',
-                      style: Theme.of(context).textTheme.titleMedium,
+            // Batch items list
+            Container(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _batchMeals.length,
+                itemBuilder: (context, index) {
+                  final meal = _batchMeals[index];
+                  return ListTile(
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 16,
+                      child: Text('${index + 1}'),
                     ),
-                    Text(
-                      '${totalCalories.toStringAsFixed(0)} kcal',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                    title: Text(
+                      meal.name,
+                      style: const TextStyle(fontSize: 14),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isSaving
-                            ? null
-                            : () => _saveAllMeals(saveAsTemplate: true),
-                        icon: const Icon(Icons.bookmark_add, size: 20),
-                        label: const Text('Save & Template'),
-                      ),
+                    subtitle: Text(
+                      '${meal.calories.toStringAsFixed(0)} kcal',
+                      style: const TextStyle(fontSize: 12),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: _isSaving
-                            ? null
-                            : () => _saveAllMeals(saveAsTemplate: false),
-                        icon: _isSaving
-                            ? const SizedBox(
-                                height: 16,
-                                width: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.check, size: 20),
-                        label: const Text('Save All'),
-                      ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => _removeMealFromBatch(index),
                     ),
-                  ],
-                ),
-              ],
+                  );
+                },
+              ),
             ),
-          ),
+
+            const Divider(height: 1),
+
+            // Action buttons
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isSaving
+                          ? null
+                          : () => _saveAllMeals(saveAsTemplate: true),
+                      icon: const Icon(Icons.bookmark_add, size: 20),
+                      label: const Text('Save & Template'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _isSaving
+                          ? null
+                          : () => _saveAllMeals(saveAsTemplate: false),
+                      icon: _isSaving
+                          ? const SizedBox(
+                              height: 16,
+                              width: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check, size: 20),
+                      label: const Text('Save All'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

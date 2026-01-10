@@ -49,15 +49,30 @@ class MyApp extends StatelessWidget {
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.green,
+            seedColor: const Color(0xFF006B3D),
             brightness: Brightness.light,
+            primary: const Color(0xFF006B3D),
+            secondary: const Color(0xFF4C6357),
+            surface: const Color(0xFFF7FBF6),
+          ),
+          appBarTheme: const AppBarTheme(
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
           ),
         ),
         darkTheme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.green,
+            seedColor: const Color(0xFF006B3D),
             brightness: Brightness.dark,
+            primary: const Color(0xFF7DDA9D),
+            secondary: const Color(0xFFB3CCBE),
+          ),
+          appBarTheme: const AppBarTheme(
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
           ),
         ),
         themeMode: ThemeMode.system,
