@@ -10,8 +10,9 @@ class SavedMealService {
   /// Save a meal recommendation for future reference
   Future<SavedMeal> saveMeal(
     String userId,
-    MealRecommendation recommendation,
-  ) async {
+    MealRecommendation recommendation, {
+    bool isAiGenerated = false,
+  }) async {
     final savedMeal = SavedMeal(
       id: _uuid.v4(),
       userId: userId,
@@ -21,6 +22,17 @@ class SavedMealService {
       mealType: recommendation.mealType,
       ingredients: recommendation.ingredients,
       savedAt: DateTime.now(),
+      isAiGenerated: isAiGenerated,
+      // Store full recommendation context if AI generated
+      originalAiResponse: isAiGenerated
+          ? {
+              'name': recommendation.name,
+              'description': recommendation.description,
+              'estimatedCalories': recommendation.estimatedCalories,
+              'mealType': recommendation.mealType,
+              'ingredients': recommendation.ingredients,
+            }
+          : null,
     );
 
     await _firestore

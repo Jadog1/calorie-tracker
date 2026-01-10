@@ -1194,19 +1194,62 @@ class _AddMealScreenState extends State<AddMealScreen>
               margin: const EdgeInsets.only(bottom: 12),
               child: ListTile(
                 leading: CircleAvatar(
-                  child: Text(
-                    meal.estimatedCalories.toString(),
-                    style: const TextStyle(fontSize: 10),
-                  ),
+                  backgroundColor: meal.isAiGenerated
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : null,
+                  child: meal.isAiGenerated
+                      ? Icon(
+                          Icons.auto_awesome,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        )
+                      : Text(
+                          meal.estimatedCalories.toString(),
+                          style: const TextStyle(fontSize: 10),
+                        ),
                 ),
-                title: Text(
-                  meal.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        meal.name,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    if (meal.isAiGenerated)
+                      Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.tertiaryContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'AI',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onTertiaryContainer,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(meal.description),
+                    Text(
+                      meal.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       '${meal.ingredients.length} item(s) • ${meal.estimatedCalories} kcal',
@@ -1215,11 +1258,30 @@ class _AddMealScreenState extends State<AddMealScreen>
                         color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
+                    if (meal.isAiGenerated)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Generated at ${DateFormat.yMMMd().add_jm().format(meal.savedAt)}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (meal.isAiGenerated)
+                      IconButton(
+                        icon: const Icon(Icons.info_outline),
+                        onPressed: () => _showAiContextDialog(meal),
+                        tooltip: 'View Original Context',
+                      ),
                     IconButton(
                       icon: const Icon(Icons.add_circle_outline),
                       onPressed: () => _onSavedMealSelected(meal),
@@ -1266,6 +1328,84 @@ class _AddMealScreenState extends State<AddMealScreen>
           },
         );
       },
+    );
+  }
+
+  void _showAiContextDialog(SavedMeal meal) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.auto_awesome,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+            const Text('AI Recommendation'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(meal.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                meal.description,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Ingredients:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: meal.ingredients.map((ingredient) {
+                  return Chip(
+                    label: Text(
+                      ingredient,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Icon(Icons.flash_on, size: 16, color: Colors.orange),
+                  const SizedBox(width: 4),
+                  Text('${meal.estimatedCalories} kcal'),
+                  const Spacer(),
+                  Text(
+                    'Generated: ${DateFormat.yMMMd().format(meal.savedAt)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _onSavedMealSelected(meal);
+            },
+            child: const Text('Use This Meal'),
+          ),
+        ],
+      ),
     );
   }
 }

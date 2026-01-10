@@ -200,7 +200,11 @@ class RecommendationCard extends StatelessWidget {
           FilledButton(
             onPressed: () async {
               try {
-                await savedMealService.saveMeal(userId, recommendation);
+                await savedMealService.saveMeal(
+                  userId,
+                  recommendation,
+                  isAiGenerated: true,
+                );
 
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

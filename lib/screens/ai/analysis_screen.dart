@@ -6,6 +6,8 @@ import '../../services/meal_service.dart';
 import '../../services/weight_service.dart';
 import '../../services/workout_service.dart';
 import '../../widgets/analysis_card.dart';
+import '../../services/habit_service.dart';
+import 'package:intl/intl.dart';
 
 enum TimeRange { week, month }
 
@@ -21,17 +23,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   final MealService _mealService = MealService();
   final WeightService _weightService = WeightService();
   final WorkoutService _workoutService = WorkoutService();
+  final HabitService _habitService = HabitService();
   final String _userId = FirebaseAuth.instance.currentUser!.uid;
 
   TimeRange _selectedRange = TimeRange.week;
   HabitsAnalysis? _analysis;
   bool _isLoading = false;
+  bool _isSaving = false;
   String? _errorMessage;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Habits Analysis')),
+      appBar: AppBar(
+        title: const Text('AI Habits Analysis'),
+        actions: [
+          IconButton(icon: const Icon(Icons.history), onPressed: _showHistory),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -171,7 +180,32 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             else
               Expanded(
                 child: SingleChildScrollView(
-                  child: AnalysisCard(analysis: _analysis!),
+                  child: Column(
+                    children: [
+                      AnalysisCard(analysis: _analysis!),
+                      const SizedBox(height: 16),
+                      if (_analysis!.id == null)
+                        ElevatedButton.icon(
+                          onPressed: _isSaving ? null : _saveAnalysis,
+                          icon: _isSaving
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save),
+                          label: const Text('Save Analysis'),
+                        )
+                      else
+                        const Chip(
+                          avatar: Icon(Icons.check, size: 18),
+                          label: Text('Saved to History'),
+                        ),
+                      const SizedBox(height: 20),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -239,5 +273,139 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _saveAnalysis() async {
+    if (_analysis == null) return;
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final savedAnalysis = await _habitService.saveAnalysis(
+        _userId,
+        _analysis!,
+      );
+
+      setState(() {
+        _analysis = savedAnalysis;
+        _isSaving = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Analysis saved to history!')),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _isSaving = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to save analysis: $e')));
+      }
+    }
+  }
+
+  void _showHistory() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (context, scrollController) {
+          return _HistoryView(
+            userId: _userId,
+            habitService: _habitService,
+            scrollController: scrollController, // Pass scrollController
+            onSelect: (analysis) {
+              Navigator.pop(context);
+              setState(() {
+                _analysis = analysis;
+                _isLoading = false;
+                _errorMessage = null;
+              });
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HistoryView extends StatelessWidget {
+  final String userId;
+  final HabitService habitService;
+  final Function(HabitsAnalysis) onSelect;
+  final ScrollController scrollController;
+
+  const _HistoryView({
+    required this.userId,
+    required this.habitService,
+    required this.onSelect,
+    required this.scrollController,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16.0),
+          child: Text(
+            'Analysis History',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<HabitsAnalysis>>(
+            future: habitService.getAnalysisHistory(userId),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (snapshot.hasError) {
+                return Center(child: Text('Error: ${snapshot.error}'));
+              }
+
+              final history = snapshot.data ?? [];
+
+              if (history.isEmpty) {
+                return const Center(child: Text('No saved analyses found.'));
+              }
+
+              return ListView.builder(
+                controller: scrollController,
+                itemCount: history.length,
+                itemBuilder: (context, index) {
+                  final item = history[index];
+                  return ListTile(
+                    leading: const Icon(Icons.analytics_outlined),
+                    title: Text(
+                      DateFormat.yMMMd().add_jm().format(item.createdAt!),
+                    ),
+                    subtitle: Text(
+                      item.summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => onSelect(item),
+                    trailing: const Icon(Icons.chevron_right),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
