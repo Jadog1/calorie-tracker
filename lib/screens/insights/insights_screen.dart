@@ -218,7 +218,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           Expanded(
             child: _buildStatCard(
               'Weight',
-              _weights.first.weight.toStringAsFixed(1),
+              (_weights.first.weight * 2.20462).toStringAsFixed(1),
               'lbs',
               Icons.monitor_weight,
               theme.colorScheme.tertiary,
@@ -389,31 +389,33 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SegmentedButton<WeightChartTimeRange>(
-                  segments: const [
-                    ButtonSegment(
-                      value: WeightChartTimeRange.month,
-                      label: Text('1M'),
-                    ),
-                    ButtonSegment(
-                      value: WeightChartTimeRange.threeMonths,
-                      label: Text('3M'),
-                    ),
-                    ButtonSegment(
-                      value: WeightChartTimeRange.sixMonths,
-                      label: Text('6M'),
-                    ),
-                    ButtonSegment(
-                      value: WeightChartTimeRange.year,
-                      label: Text('1Y'),
-                    ),
-                  ],
-                  selected: {_weightTimeRange},
-                  onSelectionChanged: (Set<WeightChartTimeRange> selection) {
-                    setState(() {
-                      _weightTimeRange = selection.first;
-                    });
-                  },
+                Flexible(
+                  child: SegmentedButton<WeightChartTimeRange>(
+                    segments: const [
+                      ButtonSegment(
+                        value: WeightChartTimeRange.month,
+                        label: Text('1M'),
+                      ),
+                      ButtonSegment(
+                        value: WeightChartTimeRange.threeMonths,
+                        label: Text('3M'),
+                      ),
+                      ButtonSegment(
+                        value: WeightChartTimeRange.sixMonths,
+                        label: Text('6M'),
+                      ),
+                      ButtonSegment(
+                        value: WeightChartTimeRange.year,
+                        label: Text('1Y'),
+                      ),
+                    ],
+                    selected: {_weightTimeRange},
+                    onSelectionChanged: (Set<WeightChartTimeRange> selection) {
+                      setState(() {
+                        _weightTimeRange = selection.first;
+                      });
+                    },
+                  ),
                 ),
               ],
             ),
@@ -421,8 +423,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
             SizedBox(
               height: 250,
               child: WeightChart(
-                weights: _weights,
-                targetWeight: _activeGoal?.targetWeight,
+                weights: _weights
+                    .map((w) => w.copyWith(weight: w.weight * 2.20462))
+                    .toList(),
+                targetWeight: _activeGoal?.targetWeight != null
+                    ? _activeGoal!.targetWeight! * 2.20462
+                    : null,
                 timeRange: _weightTimeRange,
               ),
             ),

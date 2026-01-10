@@ -59,7 +59,7 @@ class _MacroChartState extends State<MacroChart> {
               ),
               borderData: FlBorderData(show: false),
               sectionsSpace: 2,
-              centerSpaceRadius: 60,
+              centerSpaceRadius: 40,
               sections: _getSections(theme),
             ),
           ),
@@ -85,7 +85,7 @@ class _MacroChartState extends State<MacroChart> {
         title: touchedIndex == 0
             ? '${widget.nutrition.protein.toStringAsFixed(0)}g'
             : '${widget.nutrition.proteinPercentage.toStringAsFixed(0)}%',
-        radius: touchedIndex == 0 ? 70 : 60,
+        radius: touchedIndex == 0 ? 50 : 40,
         titleStyle: theme.textTheme.titleMedium?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.bold,
@@ -99,7 +99,7 @@ class _MacroChartState extends State<MacroChart> {
         title: touchedIndex == 1
             ? '${widget.nutrition.carbs.toStringAsFixed(0)}g'
             : '${widget.nutrition.carbsPercentage.toStringAsFixed(0)}%',
-        radius: touchedIndex == 1 ? 70 : 60,
+        radius: touchedIndex == 1 ? 50 : 40,
         titleStyle: theme.textTheme.titleMedium?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.bold,
@@ -113,7 +113,7 @@ class _MacroChartState extends State<MacroChart> {
         title: touchedIndex == 2
             ? '${widget.nutrition.fat.toStringAsFixed(0)}g'
             : '${widget.nutrition.fatPercentage.toStringAsFixed(0)}%',
-        radius: touchedIndex == 2 ? 70 : 60,
+        radius: touchedIndex == 2 ? 50 : 40,
         titleStyle: theme.textTheme.titleMedium?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.bold,
