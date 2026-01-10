@@ -160,10 +160,6 @@ class _AddMealScreenState extends State<AddMealScreen>
     setState(() {
       _batchMeals.add(meal);
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${suggestion.name} added to batch')),
-    );
   }
 
   void _showServingSelector(FoodSearchResult food) {
@@ -405,10 +401,6 @@ class _AddMealScreenState extends State<AddMealScreen>
       _selectedServing = null;
       _servingAmountController.text = '1';
     });
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('${meal.name} added to batch')));
   }
 
   void _addManualMealToBatch() {
@@ -454,10 +446,6 @@ class _AddMealScreenState extends State<AddMealScreen>
       _carbsController.clear();
       _fatController.clear();
     });
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('${meal.name} added to batch')));
   }
 
   void _removeMealFromBatch(int index) {
@@ -652,10 +640,6 @@ class _AddMealScreenState extends State<AddMealScreen>
     setState(() {
       _batchMeals.add(meal);
     });
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('${savedMeal.name} added to batch')));
 
     // Update last used timestamp
     await _savedMealService.updateLastUsed(
