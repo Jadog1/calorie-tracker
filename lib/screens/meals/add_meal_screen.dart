@@ -50,6 +50,13 @@ class _AddMealScreenState extends State<AddMealScreen>
 
   bool _isSaving = false;
 
+  // Templates state
+  List<SavedMeal> _savedMeals = [];
+  bool _isLoadingSavedMeals = false;
+  String _templateSearchQuery = '';
+  String _templateSortOption =
+      'last_used'; // last_used, created_at, alphabetical
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +80,8 @@ class _AddMealScreenState extends State<AddMealScreen>
       // Smart auto-select meal type based on current time
       _selectedMealType = _getSmartMealType();
     }
+
+    _loadSavedMeals();
   }
 
   @override
@@ -552,11 +561,16 @@ class _AddMealScreenState extends State<AddMealScreen>
         savedAt: DateTime.now(),
       );
 
-      await _savedMealService.saveMeal(
+      final newSavedMeal = await _savedMealService.saveMeal(
         userId,
         // Convert SavedMeal to MealRecommendation format
         _convertSavedMealToRecommendation(savedMeal),
       );
+
+      // Update local state
+      setState(() {
+        _savedMeals.insert(0, newSavedMeal);
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -611,6 +625,63 @@ class _AddMealScreenState extends State<AddMealScreen>
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${savedMeal.name} added to batch')));
+
+    // Update last used timestamp
+    await _savedMealService.updateLastUsed(
+      authProvider.user!.uid,
+      savedMeal.id,
+    );
+    // Refresh list locally to reflect last used time changes immediately if we want,
+    // or just rely on next load. For sorting to update we should reload or update local state.
+    // Let's update local state manually to avoid network call
+    setState(() {
+      final index = _savedMeals.indexWhere((m) => m.id == savedMeal.id);
+      if (index != -1) {
+        // Create a copy with updated lastUsed
+        final updatedMeal = SavedMeal(
+          id: savedMeal.id,
+          userId: savedMeal.userId,
+          name: savedMeal.name,
+          description: savedMeal.description,
+          estimatedCalories: savedMeal.estimatedCalories,
+          mealType: savedMeal.mealType,
+          ingredients: savedMeal.ingredients,
+          savedAt: savedMeal.savedAt,
+          isAiGenerated: savedMeal.isAiGenerated,
+          originalAiResponse: savedMeal.originalAiResponse,
+          lastUsed: DateTime.now(),
+        );
+        _savedMeals[index] = updatedMeal;
+      }
+    });
+  }
+
+  Future<void> _loadSavedMeals() async {
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.user == null) return;
+
+    setState(() => _isLoadingSavedMeals = true);
+
+    try {
+      final meals = await _savedMealService.getSavedMeals(
+        authProvider.user!.uid,
+      );
+      if (mounted) {
+        setState(() {
+          _savedMeals = meals;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to load templates: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingSavedMeals = false);
+      }
+    }
   }
 
   Future<void> _saveMealManual() async {
@@ -1146,188 +1217,315 @@ class _AddMealScreenState extends State<AddMealScreen>
       return const Center(child: Text('Please log in'));
     }
 
-    return FutureBuilder<List<SavedMeal>>(
-      future: _savedMealService.getSavedMeals(authProvider.user!.uid),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+    if (_isLoadingSavedMeals && _savedMeals.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
-        }
+    // Filter and Sort Logic
+    var filteredMeals = _savedMeals.where((meal) {
+      if (_templateSearchQuery.isEmpty) return true;
+      final query = _templateSearchQuery.toLowerCase();
+      return meal.name.toLowerCase().contains(query) ||
+          meal.description.toLowerCase().contains(query);
+    }).toList();
 
-        final savedMeals = snapshot.data ?? [];
+    // Sorting
+    filteredMeals.sort((a, b) {
+      switch (_templateSortOption) {
+        case 'created_at':
+          return b.savedAt.compareTo(a.savedAt);
+        case 'alphabetical':
+          return a.name.compareTo(b.name);
+        case 'last_used':
+        default:
+          // Sort by lastUsed descending. If null, it comes last (or first depending on pref, usually last compared to recently used).
+          // But here, let's say never used is older than used.
+          final aTime = a.lastUsed ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final bTime = b.lastUsed ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final cmp = bTime.compareTo(aTime);
+          if (cmp != 0) return cmp;
+          // Tie breaker: savedAt
+          return b.savedAt.compareTo(a.savedAt);
+      }
+    });
 
-        if (savedMeals.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.bookmark_border,
-                  size: 64,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+    // Separation
+    final aiMeals = filteredMeals.where((m) => m.isAiGenerated).toList();
+    final manualMeals = filteredMeals.where((m) => !m.isAiGenerated).toList();
+
+    return Column(
+      children: [
+        // Search and Sort Header
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              TextField(
+                decoration: InputDecoration(
+                  hintText: 'Search templates...',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  isDense: true,
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'No saved meal templates',
-                  style: Theme.of(context).textTheme.titleMedium,
+                onChanged: (value) {
+                  setState(() {
+                    _templateSearchQuery = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  const Text('Sort by: '),
+                  const SizedBox(width: 8),
+                  DropdownButton<String>(
+                    value: _templateSortOption,
+                    isDense: true,
+                    underline: Container(), // Remove underline
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'last_used',
+                        child: Text('Last Used'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'created_at',
+                        child: Text('Recent'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'alphabetical',
+                        child: Text('Name (A-Z)'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _templateSortOption = value;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        // List Content
+        Expanded(
+          child: filteredMeals.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.bookmark_border,
+                        size: 64,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        _savedMeals.isEmpty
+                            ? 'No saved meal templates'
+                            : 'No matching templates',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if (_savedMeals.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: Text(
+                            'Add multiple items and save as a template',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    if (aiMeals.isNotEmpty) ...[
+                      _buildSectionHeader('AI Generated'),
+                      ...aiMeals.map(_buildSavedMealCard),
+                      const SizedBox(height: 16),
+                    ],
+                    if (manualMeals.isNotEmpty) ...[
+                      _buildSectionHeader('My Templates'),
+                      ...manualMeals.map(_buildSavedMealCard),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Add multiple items and save as a template',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
+      child: Text(
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1.2,
+          color: Theme.of(context).colorScheme.outline,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSavedMealCard(SavedMeal meal) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: meal.isAiGenerated
+              ? Theme.of(context).colorScheme.primaryContainer
+              : null,
+          child: meal.isAiGenerated
+              ? Icon(
+                  Icons.auto_awesome,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.primary,
+                )
+              : Text(
+                  // Show calorie count or generic icon
+                  (meal.estimatedCalories / 100).round().toString(),
+                  style: const TextStyle(fontSize: 10),
+                ),
+        ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                meal.name,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (meal.isAiGenerated)
+              Container(
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'AI',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onTertiaryContainer,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (meal.description.isNotEmpty)
+              Text(
+                meal.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            const SizedBox(height: 4),
+            Text(
+              '${meal.ingredients.length} item(s) • ${meal.estimatedCalories} kcal',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            if (meal.lastUsed != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Used ${DateFormat.MMMd().format(meal.lastUsed!)}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (meal.isAiGenerated)
+              IconButton(
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => _showAiContextDialog(meal),
+                tooltip: 'View Context',
+              ),
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: () => _onSavedMealSelected(meal),
+              tooltip: 'Add to batch',
+            ),
+            PopupMenuButton<String>(
+              onSelected: (value) async {
+                if (value == 'delete') {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Delete Template'),
+                      content: Text(
+                        'Are you sure you want to delete "${meal.name}"?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (confirm == true) {
+                    final authProvider = context.read<AuthProvider>();
+                    await _savedMealService.deleteSavedMeal(
+                      authProvider.user!.uid,
+                      meal.id,
+                    );
+                    setState(() {
+                      _savedMeals.removeWhere((m) => m.id == meal.id);
+                    });
+                  }
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                      SizedBox(width: 8),
+                      Text('Delete', style: TextStyle(color: Colors.red)),
+                    ],
+                  ),
                 ),
               ],
             ),
-          );
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: savedMeals.length,
-          itemBuilder: (context, index) {
-            final meal = savedMeals[index];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: meal.isAiGenerated
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : null,
-                  child: meal.isAiGenerated
-                      ? Icon(
-                          Icons.auto_awesome,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : Text(
-                          meal.estimatedCalories.toString(),
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                ),
-                title: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        meal.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    if (meal.isAiGenerated)
-                      Container(
-                        margin: const EdgeInsets.only(left: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'AI',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onTertiaryContainer,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      meal.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${meal.ingredients.length} item(s) • ${meal.estimatedCalories} kcal',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                    if (meal.isAiGenerated)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          'Generated at ${DateFormat.yMMMd().add_jm().format(meal.savedAt)}',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (meal.isAiGenerated)
-                      IconButton(
-                        icon: const Icon(Icons.info_outline),
-                        onPressed: () => _showAiContextDialog(meal),
-                        tooltip: 'View Original Context',
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: () => _onSavedMealSelected(meal),
-                      tooltip: 'Add to batch',
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () async {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Delete Template'),
-                            content: Text(
-                              'Are you sure you want to delete "${meal.name}"?',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        );
-
-                        if (confirm == true) {
-                          await _savedMealService.deleteSavedMeal(
-                            authProvider.user!.uid,
-                            meal.id,
-                          );
-                          setState(() {}); // Refresh the list
-                        }
-                      },
-                      tooltip: 'Delete',
-                    ),
-                  ],
-                ),
-                isThreeLine: true,
-              ),
-            );
-          },
-        );
-      },
+          ],
+        ),
+        isThreeLine: true,
+      ),
     );
   }
 

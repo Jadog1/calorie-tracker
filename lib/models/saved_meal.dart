@@ -10,6 +10,7 @@ class SavedMeal {
 
   final bool isAiGenerated;
   final Map<String, dynamic>? originalAiResponse;
+  final DateTime? lastUsed;
 
   SavedMeal({
     required this.id,
@@ -22,6 +23,7 @@ class SavedMeal {
     required this.savedAt,
     this.isAiGenerated = false,
     this.originalAiResponse,
+    this.lastUsed,
   });
 
   factory SavedMeal.fromMap(Map<String, dynamic> map) {
@@ -36,6 +38,9 @@ class SavedMeal {
       savedAt: DateTime.fromMillisecondsSinceEpoch(map['savedAt'] as int),
       isAiGenerated: map['isAiGenerated'] as bool? ?? false,
       originalAiResponse: map['originalAiResponse'] as Map<String, dynamic>?,
+      lastUsed: map['lastUsed'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['lastUsed'] as int)
+          : null,
     );
   }
 
@@ -51,6 +56,7 @@ class SavedMeal {
       'savedAt': savedAt.millisecondsSinceEpoch,
       'isAiGenerated': isAiGenerated,
       if (originalAiResponse != null) 'originalAiResponse': originalAiResponse,
+      if (lastUsed != null) 'lastUsed': lastUsed!.millisecondsSinceEpoch,
     };
   }
 }

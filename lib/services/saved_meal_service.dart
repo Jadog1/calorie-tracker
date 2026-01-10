@@ -79,4 +79,14 @@ class SavedMealService {
 
     return snapshot.docs.isNotEmpty;
   }
+
+  /// Update the last used timestamp for a saved meal
+  Future<void> updateLastUsed(String userId, String mealId) async {
+    await _firestore
+        .collection('users')
+        .doc(userId)
+        .collection('saved_meals')
+        .doc(mealId)
+        .update({'lastUsed': DateTime.now().millisecondsSinceEpoch});
+  }
 }
