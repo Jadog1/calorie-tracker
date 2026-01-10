@@ -49,7 +49,7 @@ class WorkoutService {
         .collection('workouts')
         .where('date', isGreaterThanOrEqualTo: start.millisecondsSinceEpoch)
         .where('date', isLessThanOrEqualTo: end.millisecondsSinceEpoch)
-        .orderBy('date')
+        .orderBy('date', descending: true)
         .get();
 
     return snapshot.docs
