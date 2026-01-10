@@ -5,6 +5,7 @@ import '../../models/meal_entry.dart';
 import '../../models/food_search_result.dart';
 import '../../models/serving.dart';
 import '../../models/saved_meal.dart';
+import '../../models/meal_recommendation.dart';
 import '../../providers/meal_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/saved_meal_service.dart';
@@ -446,14 +447,17 @@ class _AddMealScreenState extends State<AddMealScreen>
     setState(() => _isSaving = true);
 
     try {
+      // If requested, save as template
+      if (saveAsTemplate) {
+        final success = await _showSaveAsTemplateDialog(authProvider.user!.uid);
+        if (!success) {
+          return;
+        }
+      }
+
       // Save all meals
       for (final meal in _batchMeals) {
         await mealProvider.addMeal(meal);
-      }
-
-      // If requested, save as template
-      if (saveAsTemplate) {
-        await _showSaveAsTemplateDialog(authProvider.user!.uid);
       }
 
       if (mounted) {
@@ -475,7 +479,7 @@ class _AddMealScreenState extends State<AddMealScreen>
     }
   }
 
-  Future<void> _showSaveAsTemplateDialog(String userId) async {
+  Future<bool> _showSaveAsTemplateDialog(String userId) async {
     final nameController = TextEditingController();
     final descriptionController = TextEditingController();
 
@@ -559,13 +563,15 @@ class _AddMealScreenState extends State<AddMealScreen>
           const SnackBar(content: Text('Template saved successfully')),
         );
       }
+      return true;
     }
+    return false;
   }
 
   // Helper to convert SavedMeal format
-  dynamic _convertSavedMealToRecommendation(SavedMeal meal) {
+  MealRecommendation _convertSavedMealToRecommendation(SavedMeal meal) {
     // Create a simple object that matches MealRecommendation structure
-    return MealRecommendationAdapter(
+    return MealRecommendation(
       name: meal.name,
       description: meal.description,
       estimatedCalories: meal.estimatedCalories,
@@ -794,6 +800,7 @@ class _AddMealScreenState extends State<AddMealScreen>
                         _buildSavedMealsTab(),
                         MealSuggestionsWidget(
                           onMealSelected: _onSuggestionSelected,
+                          mealType: _selectedMealType,
                         ),
                       ],
                     ),
@@ -1261,21 +1268,4 @@ class _AddMealScreenState extends State<AddMealScreen>
       },
     );
   }
-}
-
-// Helper class to adapt SavedMeal to MealRecommendation interface
-class MealRecommendationAdapter {
-  final String name;
-  final String description;
-  final int estimatedCalories;
-  final String mealType;
-  final List<String> ingredients;
-
-  MealRecommendationAdapter({
-    required this.name,
-    required this.description,
-    required this.estimatedCalories,
-    required this.mealType,
-    required this.ingredients,
-  });
 }

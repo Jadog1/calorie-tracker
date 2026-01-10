@@ -7,8 +7,13 @@ import '../providers/auth_provider.dart';
 /// Widget for displaying meal suggestions (frequent and recent meals)
 class MealSuggestionsWidget extends StatefulWidget {
   final Function(MealEntry) onMealSelected;
+  final MealType? mealType;
 
-  const MealSuggestionsWidget({super.key, required this.onMealSelected});
+  const MealSuggestionsWidget({
+    super.key,
+    required this.onMealSelected,
+    this.mealType,
+  });
 
   @override
   State<MealSuggestionsWidget> createState() => _MealSuggestionsWidgetState();
@@ -25,26 +30,39 @@ class _MealSuggestionsWidgetState extends State<MealSuggestionsWidget> {
     _loadSuggestions();
   }
 
+  @override
+  void didUpdateWidget(MealSuggestionsWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mealType != widget.mealType) {
+      _loadSuggestions();
+    }
+  }
+
   Future<void> _loadSuggestions() async {
     final authProvider = context.read<AuthProvider>();
     final mealProvider = context.read<MealProvider>();
 
     if (authProvider.user == null) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'User not authenticated';
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'User not authenticated';
+        });
+      }
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final suggestions = await mealProvider.getMealSuggestions(
         authProvider.user!.uid,
+        mealType: widget.mealType,
       );
 
       if (mounted) {

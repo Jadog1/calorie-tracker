@@ -74,21 +74,41 @@ class MealService {
   }
 
   /// Get recent meals (for suggestions)
-  Future<List<MealEntry>> getRecentMeals(String userId, int limit) async {
+  Future<List<MealEntry>> getRecentMeals(
+    String userId,
+    int limit, {
+    MealType? mealType,
+  }) async {
+    // We fetch more items to allow for filtering in memory
+    // This avoids needing a composite index for mealType + createdAt
+    final fetchLimit = mealType != null ? limit * 10 : limit;
+
     final snapshot = await _firestore
         .collection('users')
         .doc(userId)
         .collection('meals')
         .orderBy('createdAt', descending: true)
-        .limit(limit)
+        .limit(fetchLimit)
         .get();
 
-    return snapshot.docs.map((doc) => MealEntry.fromMap(doc.data())).toList();
+    var meals = snapshot.docs
+        .map((doc) => MealEntry.fromMap(doc.data()))
+        .toList();
+
+    if (mealType != null) {
+      meals = meals.where((meal) => meal.mealType == mealType).toList();
+    }
+
+    return meals.take(limit).toList();
   }
 
   /// Get frequently eaten meals (for auto-suggest)
   /// Returns the most common meals by name
-  Future<List<MealEntry>> getFrequentMeals(String userId, int limit) async {
+  Future<List<MealEntry>> getFrequentMeals(
+    String userId,
+    int limit, {
+    MealType? mealType,
+  }) async {
     // Get recent meals to analyze
     final snapshot = await _firestore
         .collection('users')
@@ -98,9 +118,14 @@ class MealService {
         .limit(100)
         .get();
 
-    final meals = snapshot.docs
+    var meals = snapshot.docs
         .map((doc) => MealEntry.fromMap(doc.data()))
         .toList();
+
+    // Filter by meal type if provided
+    if (mealType != null) {
+      meals = meals.where((meal) => meal.mealType == mealType).toList();
+    }
 
     // Count frequency of each meal name
     final Map<String, int> mealFrequency = {};

@@ -140,10 +140,21 @@ class MealProvider extends ChangeNotifier {
   }
 
   /// Get meal suggestions (frequent and recent meals)
-  Future<Map<String, List<MealEntry>>> getMealSuggestions(String userId) async {
+  Future<Map<String, List<MealEntry>>> getMealSuggestions(
+    String userId, {
+    MealType? mealType,
+  }) async {
     try {
-      final frequent = await _mealService.getFrequentMeals(userId, 5);
-      final recent = await _mealService.getRecentMeals(userId, 5);
+      final frequent = await _mealService.getFrequentMeals(
+        userId,
+        5,
+        mealType: mealType,
+      );
+      final recent = await _mealService.getRecentMeals(
+        userId,
+        5,
+        mealType: mealType,
+      );
 
       return {'frequent': frequent, 'recent': recent};
     } catch (e) {
