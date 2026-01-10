@@ -48,58 +48,116 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: EdgeInsets.all(_analysis == null ? 16.0 : 8.0),
                 child: Column(
                   children: [
-                    const Icon(Icons.analytics, size: 48, color: Colors.blue),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Analyze Your Habits',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    if (_analysis == null) ...[
+                      const Icon(Icons.analytics, size: 48, color: Colors.blue),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Analyze Your Habits',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Get AI-powered insights into your eating and exercise habits.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                    const SizedBox(height: 16),
-                    SegmentedButton<TimeRange>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TimeRange.week,
-                          label: Text('Past Week'),
-                          icon: Icon(Icons.calendar_view_week),
-                        ),
-                        ButtonSegment(
-                          value: TimeRange.month,
-                          label: Text('Past Month'),
-                          icon: Icon(Icons.calendar_month),
-                        ),
-                      ],
-                      selected: {_selectedRange},
-                      onSelectionChanged: (Set<TimeRange> newSelection) {
-                        setState(() {
-                          _selectedRange = newSelection.first;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _isLoading ? null : _performAnalysis,
-                      icon: const Icon(Icons.insights),
-                      label: const Text('Analyze'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Get AI-powered insights into your eating and exercise habits.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 16),
+                      SegmentedButton<TimeRange>(
+                        segments: const [
+                          ButtonSegment(
+                            value: TimeRange.week,
+                            label: Text('Past Week'),
+                            icon: Icon(Icons.calendar_view_week),
+                          ),
+                          ButtonSegment(
+                            value: TimeRange.month,
+                            label: Text('Past Month'),
+                            icon: Icon(Icons.calendar_month),
+                          ),
+                        ],
+                        selected: {_selectedRange},
+                        onSelectionChanged: (Set<TimeRange> newSelection) {
+                          setState(() {
+                            _selectedRange = newSelection.first;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _isLoading ? null : _performAnalysis,
+                        icon: const Icon(Icons.insights),
+                        label: const Text('Analyze'),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
                         ),
                       ),
-                    ),
+                    ] else ...[
+                      Row(
+                        children: [
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.insights,
+                            color: Colors.blue,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          const Text(
+                            'Range:',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: SegmentedButton<TimeRange>(
+                              showSelectedIcon: false,
+                              style: SegmentedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              segments: const [
+                                ButtonSegment(
+                                  value: TimeRange.week,
+                                  label: Text('Week'),
+                                ),
+                                ButtonSegment(
+                                  value: TimeRange.month,
+                                  label: Text('Month'),
+                                ),
+                              ],
+                              selected: {_selectedRange},
+                              onSelectionChanged:
+                                  (Set<TimeRange> newSelection) {
+                                    setState(() {
+                                      _selectedRange = newSelection.first;
+                                    });
+                                  },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            onPressed: _isLoading ? null : _performAnalysis,
+                            icon: _isLoading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh),
+                            tooltip: 'Re-analyze',
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
