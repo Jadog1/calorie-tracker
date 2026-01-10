@@ -294,31 +294,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Flexible(
-                  child: SegmentedButton<CalorieChartTimeRange>(
-                    segments: const [
-                      ButtonSegment(
-                        value: CalorieChartTimeRange.week,
-                        label: Text('7D'),
-                      ),
-                      ButtonSegment(
-                        value: CalorieChartTimeRange.month,
-                        label: Text('1M'),
-                      ),
-                      ButtonSegment(
-                        value: CalorieChartTimeRange.threeMonths,
-                        label: Text('3M'),
-                      ),
-                    ],
-                    selected: {_calorieTimeRange},
-                    onSelectionChanged: (Set<CalorieChartTimeRange> selection) {
-                      setState(() {
-                        _calorieTimeRange = selection.first;
-                      });
-                      _loadData();
-                    },
-                  ),
-                ),
+                Flexible(child: _buildCalorieTimeRangeSelector(theme)),
               ],
             ),
             const SizedBox(height: 16),
@@ -389,34 +365,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Flexible(
-                  child: SegmentedButton<WeightChartTimeRange>(
-                    segments: const [
-                      ButtonSegment(
-                        value: WeightChartTimeRange.month,
-                        label: Text('1M'),
-                      ),
-                      ButtonSegment(
-                        value: WeightChartTimeRange.threeMonths,
-                        label: Text('3M'),
-                      ),
-                      ButtonSegment(
-                        value: WeightChartTimeRange.sixMonths,
-                        label: Text('6M'),
-                      ),
-                      ButtonSegment(
-                        value: WeightChartTimeRange.year,
-                        label: Text('1Y'),
-                      ),
-                    ],
-                    selected: {_weightTimeRange},
-                    onSelectionChanged: (Set<WeightChartTimeRange> selection) {
-                      setState(() {
-                        _weightTimeRange = selection.first;
-                      });
-                    },
-                  ),
-                ),
+                Flexible(child: _buildWeightTimeRangeSelector(theme)),
               ],
             ),
             const SizedBox(height: 16),
@@ -436,5 +385,105 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildCalorieTimeRangeSelector(ThemeData theme) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 450;
+
+    if (isSmallScreen) {
+      return DropdownButton<CalorieChartTimeRange>(
+        value: _calorieTimeRange,
+        underline: const SizedBox(),
+        icon: const Icon(Icons.keyboard_arrow_down),
+        items: [
+          _buildCalorieDropdownItem(CalorieChartTimeRange.week, '7D'),
+          _buildCalorieDropdownItem(CalorieChartTimeRange.month, '1M'),
+          _buildCalorieDropdownItem(CalorieChartTimeRange.threeMonths, '3M'),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            setState(() {
+              _calorieTimeRange = value;
+            });
+            _loadData();
+          }
+        },
+      );
+    }
+
+    return SegmentedButton<CalorieChartTimeRange>(
+      segments: const [
+        ButtonSegment(value: CalorieChartTimeRange.week, label: Text('7D')),
+        ButtonSegment(value: CalorieChartTimeRange.month, label: Text('1M')),
+        ButtonSegment(
+          value: CalorieChartTimeRange.threeMonths,
+          label: Text('3M'),
+        ),
+      ],
+      selected: {_calorieTimeRange},
+      onSelectionChanged: (Set<CalorieChartTimeRange> selection) {
+        setState(() {
+          _calorieTimeRange = selection.first;
+        });
+        _loadData();
+      },
+    );
+  }
+
+  DropdownMenuItem<CalorieChartTimeRange> _buildCalorieDropdownItem(
+    CalorieChartTimeRange value,
+    String label,
+  ) {
+    return DropdownMenuItem(value: value, child: Text(label));
+  }
+
+  Widget _buildWeightTimeRangeSelector(ThemeData theme) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 450;
+
+    if (isSmallScreen) {
+      return DropdownButton<WeightChartTimeRange>(
+        value: _weightTimeRange,
+        underline: const SizedBox(),
+        icon: const Icon(Icons.keyboard_arrow_down),
+        items: [
+          _buildWeightDropdownItem(WeightChartTimeRange.month, '1M'),
+          _buildWeightDropdownItem(WeightChartTimeRange.threeMonths, '3M'),
+          _buildWeightDropdownItem(WeightChartTimeRange.sixMonths, '6M'),
+          _buildWeightDropdownItem(WeightChartTimeRange.year, '1Y'),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            setState(() {
+              _weightTimeRange = value;
+            });
+          }
+        },
+      );
+    }
+
+    return SegmentedButton<WeightChartTimeRange>(
+      segments: const [
+        ButtonSegment(value: WeightChartTimeRange.month, label: Text('1M')),
+        ButtonSegment(
+          value: WeightChartTimeRange.threeMonths,
+          label: Text('3M'),
+        ),
+        ButtonSegment(value: WeightChartTimeRange.sixMonths, label: Text('6M')),
+        ButtonSegment(value: WeightChartTimeRange.year, label: Text('1Y')),
+      ],
+      selected: {_weightTimeRange},
+      onSelectionChanged: (Set<WeightChartTimeRange> selection) {
+        setState(() {
+          _weightTimeRange = selection.first;
+        });
+      },
+    );
+  }
+
+  DropdownMenuItem<WeightChartTimeRange> _buildWeightDropdownItem(
+    WeightChartTimeRange value,
+    String label,
+  ) {
+    return DropdownMenuItem(value: value, child: Text(label));
   }
 }
