@@ -9,6 +9,8 @@ import '../../services/weight_service.dart';
 import '../../services/workout_service.dart';
 import '../../services/goal_service.dart';
 import '../../utils/router.dart';
+import '../../providers/weight_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
 /// Home dashboard screen showing daily summary and quick actions
@@ -429,16 +431,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             if (_activeGoal!.targetWeight != null) ...[
               const SizedBox(height: 4),
-              Text(
-                'Target Weight: ${_activeGoal!.targetWeight!.toStringAsFixed(1)} kg',
-                style: Theme.of(context).textTheme.bodyMedium,
+              Consumer<WeightProvider>(
+                builder: (context, weightProvider, child) {
+                  return Text(
+                    'Target Weight: ${weightProvider.formatWeight(_activeGoal!.targetWeight!)}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  );
+                },
               ),
             ],
             if (_latestWeight != null) ...[
               const SizedBox(height: 4),
-              Text(
-                'Current Weight: ${_latestWeight!.weight.toStringAsFixed(1)} kg',
-                style: Theme.of(context).textTheme.bodyMedium,
+              Consumer<WeightProvider>(
+                builder: (context, weightProvider, child) {
+                  return Text(
+                    'Current Weight: ${weightProvider.formatWeight(_latestWeight!.weight)}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  );
+                },
               ),
             ],
             const SizedBox(height: 8),
@@ -643,11 +653,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
-          Text(
-            '${weight.weight.toStringAsFixed(1)} kg',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+          Consumer<WeightProvider>(
+            builder: (context, weightProvider, child) {
+              return Text(
+                weightProvider.formatWeight(weight.weight),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              );
+            },
           ),
         ],
       ),

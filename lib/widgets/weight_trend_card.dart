@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/weight_entry.dart';
+import '../providers/weight_provider.dart';
 
 class WeightTrendCard extends StatelessWidget {
   final WeightEntry? currentWeight;
@@ -15,60 +17,71 @@ class WeightTrendCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Current Weight',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 8),
-            if (currentWeight != null) ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
+    return Consumer<WeightProvider>(
+      builder: (context, weightProvider, child) {
+        final displayWeight = currentWeight != null
+            ? weightProvider.baseToDisplay(currentWeight!.weight)
+            : null;
+        final unitLabel = weightProvider.unit.name;
+
+        return Card(
+          elevation: 2,
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Current Weight',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
+                ),
+                const SizedBox(height: 8),
+                if (currentWeight != null) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        displayWeight!.toStringAsFixed(1),
+                        style: Theme.of(context).textTheme.headlineLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(width: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: Text(
+                          unitLabel,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (weightChange != null)
+                    _buildTrendIndicator(context, weightChange!, unitLabel),
+                ] else
                   Text(
-                    currentWeight!.weight.toStringAsFixed(1),
-                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    'No weight data',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: Colors.grey),
                   ),
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Text(
-                      'kg',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (weightChange != null)
-                _buildTrendIndicator(context, weightChange!),
-            ] else
-              Text(
-                'No weight data',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(color: Colors.grey),
-              ),
-          ],
-        ),
-      ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildTrendIndicator(BuildContext context, double change) {
+  Widget _buildTrendIndicator(
+    BuildContext context,
+    double change,
+    String unit,
+  ) {
     final isPositive = change > 0;
-    final isNeutral =
-        change.abs() < 0.1; // Less than 0.1 kg is considered stable
+    final isNeutral = change.abs() < 0.1; // Comparison in display units
 
     IconData icon;
     Color color;
@@ -81,11 +94,11 @@ class WeightTrendCard extends StatelessWidget {
     } else if (isPositive) {
       icon = Icons.trending_up;
       color = Colors.orange;
-      text = '+${change.toStringAsFixed(1)} kg';
+      text = '+${change.toStringAsFixed(1)} $unit';
     } else {
       icon = Icons.trending_down;
       color = Colors.green;
-      text = '${change.toStringAsFixed(1)} kg';
+      text = '${change.toStringAsFixed(1)} $unit';
     }
 
     return Container(

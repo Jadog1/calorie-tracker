@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:provider/provider.dart';
 import '../../models/weight_entry.dart';
 import '../../services/weight_service.dart';
+import '../../providers/weight_provider.dart';
 import 'add_weight_screen.dart';
 
 class AllWeightEntriesScreen extends StatefulWidget {
@@ -62,10 +64,14 @@ class _AllWeightEntriesScreenState extends State<AllWeightEntriesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Weight Entry'),
-        content: Text(
-          'Are you sure you want to delete the weight entry of '
-          '${entry.weight.toStringAsFixed(1)} kg from '
-          '${DateFormat('MMM d, yyyy').format(entry.date)}?',
+        content: Consumer<WeightProvider>(
+          builder: (context, weightProvider, child) {
+            return Text(
+              'Are you sure you want to delete the weight entry of '
+              '${weightProvider.formatWeight(entry.weight)} from '
+              '${DateFormat('MMM d, yyyy').format(entry.date)}?',
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -192,28 +198,46 @@ class _AllWeightEntriesScreenState extends State<AllWeightEntriesScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStatItem(
-                        'Current',
-                        stats['current'] != null
-                            ? '${stats['current']!.toStringAsFixed(1)} kg'
-                            : '-',
-                        Colors.blue,
+                      Consumer<WeightProvider>(
+                        builder: (context, weightProvider, child) {
+                          return _buildStatItem(
+                            'Current',
+                            stats['current'] != null
+                                ? weightProvider.formatWeight(stats['current']!)
+                                : '-',
+                            Colors.blue,
+                          );
+                        },
                       ),
-                      _buildStatItem(
-                        'Change',
-                        stats['change'] != null
-                            ? '${stats['change']! >= 0 ? '+' : ''}${stats['change']!.toStringAsFixed(1)} kg'
-                            : '-',
-                        stats['change'] != null && stats['change']! < 0
-                            ? Colors.green
-                            : Colors.red,
+                      Consumer<WeightProvider>(
+                        builder: (context, weightProvider, child) {
+                          final change = stats['change'];
+                          final displayChange = change != null
+                              ? weightProvider.baseToDisplay(change)
+                              : null;
+                          final unit = weightProvider.unit.name;
+
+                          return _buildStatItem(
+                            'Change',
+                            displayChange != null
+                                ? '${displayChange >= 0 ? '+' : ''}${displayChange.toStringAsFixed(1)} $unit'
+                                : '-',
+                            displayChange != null && displayChange < 0
+                                ? Colors.green
+                                : Colors.red,
+                          );
+                        },
                       ),
-                      _buildStatItem(
-                        'Average',
-                        stats['average'] != null
-                            ? '${stats['average']!.toStringAsFixed(1)} kg'
-                            : '-',
-                        Colors.purple,
+                      Consumer<WeightProvider>(
+                        builder: (context, weightProvider, child) {
+                          return _buildStatItem(
+                            'Average',
+                            stats['average'] != null
+                                ? weightProvider.formatWeight(stats['average']!)
+                                : '-',
+                            Colors.purple,
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -256,6 +280,7 @@ class _AllWeightEntriesScreenState extends State<AllWeightEntriesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'all_weight_fab',
         onPressed: () async {
           final result = await Navigator.push(
             context,
@@ -318,9 +343,14 @@ class _AllWeightEntriesScreenState extends State<AllWeightEntriesScreen> {
                 showTitles: true,
                 reservedSize: 50,
                 getTitlesWidget: (value, meta) {
-                  return Text(
-                    '${value.toStringAsFixed(1)} kg',
-                    style: const TextStyle(fontSize: 10),
+                  return Consumer<WeightProvider>(
+                    builder: (context, weightProvider, child) {
+                      final displayValue = weightProvider.baseToDisplay(value);
+                      return Text(
+                        '${displayValue.toStringAsFixed(0)} ${weightProvider.unit.name}',
+                        style: const TextStyle(fontSize: 10),
+                      );
+                    },
                   );
                 },
               ),
@@ -374,7 +404,7 @@ class _AllWeightEntriesScreenState extends State<AllWeightEntriesScreen> {
                 return touchedSpots.map((spot) {
                   final entry = sortedEntries[spot.x.toInt()];
                   return LineTooltipItem(
-                    '${entry.weight.toStringAsFixed(1)} kg\n${DateFormat('MMM d').format(entry.date)}',
+                    '${context.read<WeightProvider>().formatWeight(entry.weight)}\n${DateFormat('MMM d').format(entry.date)}',
                     const TextStyle(color: Colors.white),
                   );
                 }).toList();
@@ -411,34 +441,52 @@ class _AllWeightEntriesScreenState extends State<AllWeightEntriesScreen> {
                   color: Theme.of(context).colorScheme.onPrimaryContainer,
                 ),
               ),
-              title: Text(
-                '${entry.weight.toStringAsFixed(1)} kg',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
+              title: Consumer<WeightProvider>(
+                builder: (context, weightProvider, child) {
+                  return Text(
+                    weightProvider.formatWeight(entry.weight),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  );
+                },
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(DateFormat('EEEE, MMM d, yyyy').format(entry.date)),
                   if (change != null)
-                    Row(
-                      children: [
-                        Icon(
-                          change < 0 ? Icons.trending_down : Icons.trending_up,
-                          size: 16,
-                          color: change < 0 ? Colors.green : Colors.red,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)} kg',
-                          style: TextStyle(
-                            color: change < 0 ? Colors.green : Colors.red,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                    Consumer<WeightProvider>(
+                      builder: (context, weightProvider, child) {
+                        final displayChange = weightProvider.baseToDisplay(
+                          change,
+                        );
+                        final unit = weightProvider.unit.name;
+                        return Row(
+                          children: [
+                            Icon(
+                              displayChange < 0
+                                  ? Icons.trending_down
+                                  : Icons.trending_up,
+                              size: 16,
+                              color: displayChange < 0
+                                  ? Colors.green
+                                  : Colors.red,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${displayChange >= 0 ? '+' : ''}${displayChange.toStringAsFixed(1)} $unit',
+                              style: TextStyle(
+                                color: displayChange < 0
+                                    ? Colors.green
+                                    : Colors.red,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   if (entry.notes != null && entry.notes!.isNotEmpty)
                     Padding(

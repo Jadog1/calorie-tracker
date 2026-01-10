@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
+import 'package:provider/provider.dart';
 import '../../models/weight_entry.dart';
 import '../../services/weight_service.dart';
+import '../../providers/weight_provider.dart';
 
 class AddWeightScreen extends StatefulWidget {
   final WeightEntry? existingEntry;
@@ -29,9 +31,15 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
 
     if (widget.existingEntry != null) {
       final entry = widget.existingEntry!;
-      _weightController.text = entry.weight.toStringAsFixed(1);
       _notesController.text = entry.notes ?? '';
       _selectedDate = entry.date;
+
+      // Convert to display unit if needed
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final weightProvider = context.read<WeightProvider>();
+        final displayWeight = weightProvider.baseToDisplay(entry.weight);
+        _weightController.text = displayWeight.toStringAsFixed(1);
+      });
     }
   }
 
@@ -63,10 +71,14 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final inputWeight = double.parse(_weightController.text.trim());
+      final weightProvider = context.read<WeightProvider>();
+      final weightInKg = weightProvider.displayToBase(inputWeight);
+
       final entry = WeightEntry(
         id: widget.existingEntry?.id ?? const Uuid().v4(),
         userId: userId,
-        weight: double.parse(_weightController.text.trim()),
+        weight: weightInKg,
         date: _selectedDate,
         notes: _notesController.text.trim().isEmpty
             ? null
@@ -113,26 +125,38 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             // Weight field
-            TextFormField(
-              controller: _weightController,
-              decoration: const InputDecoration(
-                labelText: 'Weight (kg)',
-                hintText: 'e.g., 70.5',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.monitor_weight),
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter your weight';
-                }
-                final weight = double.tryParse(value.trim());
-                if (weight == null || weight <= 0) {
-                  return 'Please enter a valid weight';
-                }
-                return null;
+            Consumer<WeightProvider>(
+              builder: (context, weightProvider, child) {
+                final unitLabel = weightProvider.unit.name;
+                final isLbs = weightProvider.unit == WeightUnit.lbs;
+                final minWeight = isLbs ? 45.0 : 20.0;
+                final maxWeight = isLbs ? 660.0 : 300.0;
+
+                return TextFormField(
+                  controller: _weightController,
+                  decoration: InputDecoration(
+                    labelText: 'Weight ($unitLabel)',
+                    hintText: isLbs ? 'e.g., 155.0' : 'e.g., 70.5',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.monitor_weight),
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter your weight';
+                    }
+                    final weight = double.tryParse(value.trim());
+                    if (weight == null || weight <= 0) {
+                      return 'Please enter a valid weight';
+                    }
+                    if (weight < minWeight || weight > maxWeight) {
+                      return 'Please enter a reasonable weight ($minWeight-$maxWeight $unitLabel)';
+                    }
+                    return null;
+                  },
+                );
               },
             ),
             const SizedBox(height: 16),

@@ -62,8 +62,12 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Weight Entry'),
-        content: Text(
-          'Are you sure you want to delete this weight entry (${entry.weight.toStringAsFixed(1)} kg)?',
+        content: Consumer<WeightProvider>(
+          builder: (context, weightProvider, child) {
+            return Text(
+              'Are you sure you want to delete this weight entry (${weightProvider.formatWeight(entry.weight)})?',
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -160,11 +164,19 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
                 final previousEntry = index < entries.length - 1
                     ? entries[index + 1]
                     : null;
-                final weightDiff = previousEntry != null
-                    ? entry.weight - previousEntry.weight
-                    : null;
 
-                return _buildWeightEntryCard(context, entry, weightDiff);
+                return Consumer<WeightProvider>(
+                  builder: (context, weightProvider, child) {
+                    final weightDiffInKg = previousEntry != null
+                        ? entry.weight - previousEntry.weight
+                        : null;
+                    final weightDiff = weightDiffInKg != null
+                        ? weightProvider.baseToDisplay(weightDiffInKg)
+                        : null;
+
+                    return _buildWeightEntryCard(context, entry, weightDiff);
+                  },
+                );
               },
             ),
           );
@@ -190,9 +202,16 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
         ),
         title: Row(
           children: [
-            Text(
-              '${entry.weight.toStringAsFixed(1)} kg',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            Consumer<WeightProvider>(
+              builder: (context, weightProvider, child) {
+                return Text(
+                  weightProvider.formatWeight(entry.weight),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                );
+              },
             ),
             if (weightDiff != null) ...[
               const SizedBox(width: 8),

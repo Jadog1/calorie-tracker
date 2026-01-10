@@ -122,6 +122,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen>
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'workouts_fab',
         onPressed: () async {
           final result = await Navigator.push<bool>(
             context,

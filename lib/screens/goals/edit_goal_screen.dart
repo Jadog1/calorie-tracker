@@ -5,6 +5,8 @@ import '../../models/goal.dart';
 import '../../models/user_profile.dart';
 import '../../services/goal_service.dart';
 import '../../services/user_service.dart';
+import '../../providers/weight_provider.dart';
+import 'package:provider/provider.dart';
 
 class EditGoalScreen extends StatefulWidget {
   final Goal? goal;
@@ -40,13 +42,20 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
     if (widget.goal != null) {
       // Editing existing goal
       _selectedGoalType = widget.goal!.goalType;
-      if (widget.goal!.targetWeight != null) {
-        _targetWeightController.text = widget.goal!.targetWeight!
-            .toStringAsFixed(1);
-      }
       _dailyCalorieController.text = widget.goal!.dailyCalorieTarget.toString();
       _startDate = widget.goal!.startDate;
       _targetDate = widget.goal!.targetDate;
+
+      // Convert to display unit if needed
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final weightProvider = context.read<WeightProvider>();
+        if (widget.goal!.targetWeight != null) {
+          final displayWeight = weightProvider.baseToDisplay(
+            widget.goal!.targetWeight!,
+          );
+          _targetWeightController.text = displayWeight.toStringAsFixed(1);
+        }
+      });
     }
   }
 
@@ -84,7 +93,9 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
         goalType: _selectedGoalType,
         targetWeight: _targetWeightController.text.isEmpty
             ? null
-            : double.parse(_targetWeightController.text),
+            : context.read<WeightProvider>().displayToBase(
+                double.parse(_targetWeightController.text),
+              ),
         dailyCalorieTarget: int.parse(_dailyCalorieController.text),
         startDate: _startDate,
         targetDate: _targetDate,
@@ -226,31 +237,40 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
   }
 
   Widget _buildTargetWeightField() {
-    return TextFormField(
-      controller: _targetWeightController,
-      decoration: const InputDecoration(
-        labelText: 'Target Weight (optional)',
-        hintText: 'Enter target weight in lbs',
-        suffixText: 'lbs',
-        border: OutlineInputBorder(),
-        helperText: 'Leave empty if no specific weight target',
-      ),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return null; // Optional field
-        }
+    return Consumer<WeightProvider>(
+      builder: (context, weightProvider, child) {
+        final unitLabel = weightProvider.unit.name;
+        final isLbs = weightProvider.unit == WeightUnit.lbs;
+        final minWeight = isLbs ? 50.0 : 20.0;
+        final maxWeight = isLbs ? 660.0 : 300.0;
 
-        final weight = double.tryParse(value);
-        if (weight == null) {
-          return 'Please enter a valid number';
-        }
+        return TextFormField(
+          controller: _targetWeightController,
+          decoration: InputDecoration(
+            labelText: 'Target Weight (optional)',
+            hintText: 'Enter target weight in $unitLabel',
+            suffixText: unitLabel,
+            border: const OutlineInputBorder(),
+            helperText: 'Leave empty if no specific weight target',
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return null; // Optional field
+            }
 
-        if (weight < 50 || weight > 500) {
-          return 'Weight must be between 50 and 500 lbs';
-        }
+            final weight = double.tryParse(value);
+            if (weight == null) {
+              return 'Please enter a valid number';
+            }
 
-        return null;
+            if (weight < minWeight || weight > maxWeight) {
+              return 'Weight must be between $minWeight and $maxWeight $unitLabel';
+            }
+
+            return null;
+          },
+        );
       },
     );
   }
@@ -289,9 +309,10 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
       return const SizedBox.shrink();
     }
 
+    final weightKg = _userProfile!.weight!; // Already in kg internally
     final bmr = _calculateBMR(
       _userProfile!.age!,
-      _userProfile!.weight!,
+      weightKg,
       _userProfile!.height!,
       _userProfile!.email.contains('male'), // Simplified gender detection
     );
@@ -446,12 +467,11 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
   // BMR Calculation using Mifflin-St Jeor Equation
   double _calculateBMR(
     int age,
-    double weightLbs,
+    double weightKg,
     double heightInches,
     bool isMale,
   ) {
-    // Convert to metric
-    final weightKg = weightLbs * 0.453592;
+    // Current height seems to be in inches, let's keep it for now
     final heightCm = heightInches * 2.54;
 
     // Mifflin-St Jeor Equation

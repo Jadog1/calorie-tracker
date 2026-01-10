@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/goal.dart';
 import '../../services/goal_service.dart';
 import '../../widgets/goal_progress.dart';
+import '../../providers/weight_provider.dart';
+import 'package:provider/provider.dart';
 import 'edit_goal_screen.dart';
 
 class GoalsScreen extends StatefulWidget {
@@ -83,6 +85,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
           : RefreshIndicator(onRefresh: _loadGoals, child: _buildBody()),
       floatingActionButton: _activeGoal == null
           ? FloatingActionButton.extended(
+              heroTag: 'goals_fab',
               onPressed: () => _navigateToEditGoal(),
               icon: const Icon(Icons.add),
               label: const Text('Create Goal'),
@@ -197,10 +200,14 @@ class _GoalsScreenState extends State<GoalsScreen> {
               Icons.restaurant,
             ),
             if (goal.targetWeight != null)
-              _buildDetailRow(
-                'Target Weight',
-                '${goal.targetWeight!.toStringAsFixed(1)} lbs',
-                Icons.monitor_weight,
+              Consumer<WeightProvider>(
+                builder: (context, weightProvider, child) {
+                  return _buildDetailRow(
+                    'Target Weight',
+                    weightProvider.formatWeight(goal.targetWeight!),
+                    Icons.monitor_weight,
+                  );
+                },
               ),
             _buildDetailRow(
               'Start Date',
@@ -311,9 +318,13 @@ class _GoalsScreenState extends State<GoalsScreen> {
               '${goal.dailyCalorieTarget} cal',
             ),
             if (goal.targetWeight != null)
-              _buildDialogDetailRow(
-                'Target Weight',
-                '${goal.targetWeight!.toStringAsFixed(1)} lbs',
+              Consumer<WeightProvider>(
+                builder: (context, weightProvider, child) {
+                  return _buildDialogDetailRow(
+                    'Target Weight',
+                    weightProvider.formatWeight(goal.targetWeight!),
+                  );
+                },
               ),
             _buildDialogDetailRow(
               'Status',

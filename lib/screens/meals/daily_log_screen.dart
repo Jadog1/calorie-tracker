@@ -241,6 +241,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'daily_log_fab',
         onPressed: () => _navigateToAddMeal(),
         child: const Icon(Icons.add),
       ),

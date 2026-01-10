@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/goal.dart';
 import '../services/weight_service.dart';
 import '../services/meal_service.dart';
+import '../providers/weight_provider.dart';
+import 'package:provider/provider.dart';
 
 class GoalProgress extends StatefulWidget {
   final Goal goal;
@@ -228,13 +230,21 @@ class _GoalProgressState extends State<GoalProgress> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          remainingWeight.abs() < 0.1
-              ? 'Goal reached! 🎉'
-              : 'Remaining: ${remainingWeight.abs().toStringAsFixed(1)} lbs',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: remainingWeight.abs() < 0.1 ? Colors.green : null,
-          ),
+        Consumer<WeightProvider>(
+          builder: (context, weightProvider, child) {
+            final displayRemaining = weightProvider.baseToDisplay(
+              remainingWeight.abs(),
+            );
+            final unit = weightProvider.unit.name;
+            return Text(
+              remainingWeight.abs() < 0.1
+                  ? 'Goal reached! 🎉'
+                  : 'Remaining: ${displayRemaining.toStringAsFixed(1)} $unit',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: remainingWeight.abs() < 0.1 ? Colors.green : null,
+              ),
+            );
+          },
         ),
       ],
     );
@@ -244,11 +254,15 @@ class _GoalProgressState extends State<GoalProgress> {
     return Column(
       children: [
         Text(label, style: Theme.of(context).textTheme.bodySmall),
-        Text(
-          '${weight.toStringAsFixed(1)} lbs',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+        Consumer<WeightProvider>(
+          builder: (context, weightProvider, child) {
+            return Text(
+              weightProvider.formatWeight(weight),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+            );
+          },
         ),
       ],
     );

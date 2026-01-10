@@ -58,6 +58,22 @@ class _WeightScreenState extends State<WeightScreen> {
       appBar: AppBar(
         title: const Text('Weight Tracking'),
         actions: [
+          Consumer<WeightProvider>(
+            builder: (context, weightProvider, child) {
+              return TextButton(
+                onPressed: () {
+                  final newUnit = weightProvider.unit == WeightUnit.kg
+                      ? WeightUnit.lbs
+                      : WeightUnit.kg;
+                  weightProvider.setUnit(newUnit);
+                },
+                child: Text(
+                  weightProvider.unit.name.toUpperCase(),
+                  style: const TextStyle(color: Colors.white),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.history),
             onPressed: () {
@@ -175,6 +191,7 @@ class _WeightScreenState extends State<WeightScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'weight_screen_fab',
         onPressed: _showAddWeightDialog,
         icon: const Icon(Icons.add),
         label: const Text('Add Weight'),
@@ -193,9 +210,13 @@ class _WeightScreenState extends State<WeightScreen> {
             color: Theme.of(context).colorScheme.onPrimaryContainer,
           ),
         ),
-        title: Text(
-          '${entry.weight.toStringAsFixed(1)} kg',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        title: Consumer<WeightProvider>(
+          builder: (context, weightProvider, child) {
+            return Text(
+              weightProvider.formatWeight(entry.weight),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            );
+          },
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

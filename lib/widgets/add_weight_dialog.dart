@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../providers/weight_provider.dart';
 
 class AddWeightDialog extends StatefulWidget {
   final double? initialWeight;
@@ -28,9 +30,18 @@ class _AddWeightDialogState extends State<AddWeightDialog> {
   void initState() {
     super.initState();
     _selectedDate = widget.initialDate ?? DateTime.now();
-    if (widget.initialWeight != null) {
-      _weightController.text = widget.initialWeight!.toStringAsFixed(1);
-    }
+
+    // Convert to display unit if needed
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final weightProvider = context.read<WeightProvider>();
+      if (widget.initialWeight != null) {
+        final displayWeight = weightProvider.baseToDisplay(
+          widget.initialWeight!,
+        );
+        _weightController.text = displayWeight.toStringAsFixed(1);
+      }
+    });
+
     if (widget.initialNotes != null) {
       _notesController.text = widget.initialNotes!;
     }
@@ -59,11 +70,15 @@ class _AddWeightDialogState extends State<AddWeightDialog> {
 
   void _save() {
     if (_formKey.currentState!.validate()) {
-      final weight = double.parse(_weightController.text);
+      final inputWeight = double.parse(_weightController.text);
       final notes = _notesController.text.trim();
 
+      // Convert back to base unit (kg) before returning
+      final weightProvider = context.read<WeightProvider>();
+      final weightInKg = weightProvider.displayToBase(inputWeight);
+
       Navigator.of(context).pop({
-        'weight': weight,
+        'weight': weightInKg,
         'date': _selectedDate,
         'notes': notes.isEmpty ? null : notes,
       });
@@ -76,65 +91,76 @@ class _AddWeightDialogState extends State<AddWeightDialog> {
       title: Text(widget.initialWeight != null ? 'Edit Weight' : 'Add Weight'),
       content: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: _weightController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,1}')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Weight (kg)',
-                  hintText: '70.5',
-                  border: OutlineInputBorder(),
-                  suffixText: 'kg',
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your weight';
-                  }
-                  final weight = double.tryParse(value);
-                  if (weight == null) {
-                    return 'Please enter a valid number';
-                  }
-                  if (weight < 20 || weight > 300) {
-                    return 'Please enter a reasonable weight (20-300 kg)';
-                  }
-                  return null;
-                },
-                autofocus: true,
-              ),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: () => _selectDate(context),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Date',
-                    border: OutlineInputBorder(),
-                    suffixIcon: Icon(Icons.calendar_today),
+        child: Consumer<WeightProvider>(
+          builder: (context, weightProvider, child) {
+            final isLbs = weightProvider.unit == WeightUnit.lbs;
+            final unitLabel = weightProvider.unit.name;
+            final minWeight = isLbs ? 45.0 : 20.0;
+            final maxWeight = isLbs ? 660.0 : 300.0;
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextFormField(
+                  controller: _weightController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                  child: Text(DateFormat('MMM dd, yyyy').format(_selectedDate)),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d+\.?\d{0,1}'),
+                    ),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: 'Weight ($unitLabel)',
+                    hintText: isLbs ? '155.0' : '70.5',
+                    border: const OutlineInputBorder(),
+                    suffixText: unitLabel,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Please enter your weight';
+                    }
+                    final weight = double.tryParse(value);
+                    if (weight == null) {
+                      return 'Please enter a valid number';
+                    }
+                    if (weight < minWeight || weight > maxWeight) {
+                      return 'Please enter a reasonable weight ($minWeight-$maxWeight $unitLabel)';
+                    }
+                    return null;
+                  },
+                  autofocus: true,
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _notesController,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  hintText: 'Add any notes...',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: () => _selectDate(context),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Date',
+                      border: OutlineInputBorder(),
+                      suffixIcon: Icon(Icons.calendar_today),
+                    ),
+                    child: Text(
+                      DateFormat('MMM dd, yyyy').format(_selectedDate),
+                    ),
+                  ),
                 ),
-                maxLines: 3,
-                maxLength: 200,
-              ),
-            ],
-          ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _notesController,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes (optional)',
+                    hintText: 'Add any notes...',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  maxLength: 200,
+                ),
+              ],
+            );
+          },
         ),
       ),
       actions: [

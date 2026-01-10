@@ -232,6 +232,7 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
         ),
         body: TabBarView(children: [_buildWorkoutsTab(), _buildRoutinesTab()]),
         floatingActionButton: FloatingActionButton(
+          heroTag: 'all_workouts_fab',
           onPressed: () async {
             final result = await Navigator.push(
               context,

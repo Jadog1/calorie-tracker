@@ -5,6 +5,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/meal_provider.dart';
+import 'providers/weight_provider.dart';
+import 'services/weight_service.dart';
 import 'utils/router.dart';
 
 void main() async {
@@ -21,10 +23,25 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // Auth Provider for authentication state management
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         // Meal Provider for meal logging state
         ChangeNotifierProvider(create: (_) => MealProvider()),
+        // Weight Provider for weight tracking state
+        ChangeNotifierProxyProvider<AuthProvider, WeightProvider>(
+          create: (context) => WeightProvider(
+            weightService: WeightService(),
+            userId: context.read<AuthProvider>().user?.uid ?? '',
+          ),
+          update: (context, auth, previous) {
+            if (previous == null || previous.userId != (auth.user?.uid ?? '')) {
+              return WeightProvider(
+                weightService: WeightService(),
+                userId: auth.user?.uid ?? '',
+              );
+            }
+            return previous;
+          },
+        ),
       ],
       child: MaterialApp(
         title: 'Calorie Tracker',

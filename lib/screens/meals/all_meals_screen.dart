@@ -489,6 +489,7 @@ class _AllMealsScreenState extends State<AllMealsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'all_meals_fab',
         onPressed: () async {
           final result = await Navigator.push(
             context,

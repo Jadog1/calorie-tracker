@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import '../models/weight_entry.dart';
 import '../services/weight_service.dart';
 
+enum WeightUnit { kg, lbs }
+
 class WeightProvider with ChangeNotifier {
   final WeightService _weightService;
   final String userId;
@@ -10,6 +12,7 @@ class WeightProvider with ChangeNotifier {
   WeightEntry? _latestWeight;
   bool _isLoading = false;
   String? _error;
+  WeightUnit _unit = WeightUnit.lbs;
 
   WeightProvider({required WeightService weightService, required this.userId})
     : _weightService = weightService {
@@ -20,6 +23,30 @@ class WeightProvider with ChangeNotifier {
   WeightEntry? get latestWeight => _latestWeight;
   bool get isLoading => _isLoading;
   String? get error => _error;
+  WeightUnit get unit => _unit;
+
+  void setUnit(WeightUnit newUnit) {
+    if (_unit != newUnit) {
+      _unit = newUnit;
+      notifyListeners();
+    }
+  }
+
+  double kgToLbs(double kg) => kg * 2.20462;
+  double lbsToKg(double lbs) => lbs / 2.20462;
+
+  String formatWeight(double weightInKg) {
+    final weight = _unit == WeightUnit.kg ? weightInKg : kgToLbs(weightInKg);
+    return '${weight.toStringAsFixed(1)} ${_unit.name}';
+  }
+
+  double displayToBase(double displayWeight) {
+    return _unit == WeightUnit.kg ? displayWeight : lbsToKg(displayWeight);
+  }
+
+  double baseToDisplay(double baseWeight) {
+    return _unit == WeightUnit.kg ? baseWeight : kgToLbs(baseWeight);
+  }
 
   /// Load all weight history for the user
   Future<void> loadWeightHistory({int? limit}) async {
